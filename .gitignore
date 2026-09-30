@@ -1,0 +1,17 @@
+# Proprietary data and everything derived from it
+.env
+data/*
+!data/clubs.json
+!data/coach_changes.csv
+results/
+results_cut/
+logs/
+
+# Earlier exploratory work (not part of the publication)
+archive/
+
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.idea/
+.vscode/

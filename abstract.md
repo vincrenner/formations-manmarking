@@ -1,0 +1,15 @@
+
+**4-2-3-1 on Paper, Man-to-Man on the Pitch: What Formation Labels Do and Don't Tell**
+
+
+Formations such as 4-2-3-1 are the most common description of how a football team plays, used on team sheets, in broadcast and in tactical data. We ask how much of a team's actual organization on the pitch these labels describe, and what explains the rest. We use positional tracking data for a full Bundesliga season (25/26, 306 matches) combined with match phases, as well as formation labels of a common data provider.
+
+These labels describe a line-up rather that a shape: 99\% of label changes coincide with a substitution or half-time, and teams carry the same label in and out of possession. Treating every phase of play (build-up in possession, mid-block out of possession) as one representation of the teams's arrangement, taking the mean positions of its ten outfield players scaled by block size, we measure ho far apart any two phases are. We then split its variation, as in a permutational analysis of variance
+Treating every relevant phase of play (low-, mid- and high-block for out-of-possession, build-up for in-possession) as observation of the team's tactical lineup, by taking the mean positions of its ten outfield players and scaling by block size to represent the relative arrangement, we measure how far apart any two phases are and split this variation, as in a permutational analysis of variance (see \citep{mcardle2001fitting}), into nested sources (see Figure~\ref{fig:pipeline}). Three quarters is phase-to-phase noise. Of the stable part, the label explains 18\% in the mid-block and 11\% in build-up, but only 7\% and 4\% beyond the team's identity. The team itself explains 21\% and 30\%, and the particular match the most (48\% and 41\%).
+
+To test whether man-oriented defending explains this instability, we built a hidden Markov model classifying each defender as man-marking, zonal or out of shape based on his position and velocity relative to the attackers. It assigns 26\% of mid-block defender time to man-marking, the club ranking is reliable (split-half 0.94), and placebo attackers are marked five to ten less times often. Heidenheim, Stuttgart and Bayern are the most man-oriented teams. Man-marking barely moves a teams average block, but it makes it unstable: team-matches with more man-marking change shape more from phase to phase (rank correlation 0.69; Figure~\ref{fig:clubs-marking}).
+
+Coaches move both quantities, and separately. A blind search for the date at which each club's shape changes most finds the coach changes at Mainz, Wolfsburg and Augsburg, and 7 of 9 testable coach changes split a club's shape (p < 0.02). Mainz changed its shape under its new coach while its man-marking did not change significantly; Frankfurt kept its shape but raied man-marking (see Figure~\ref{fig:coach-changes}).
+
+For practitioners, a listed formation tells you the line-up and back line, not the block you will face, least of all against a man-oriented team. We propose describing a team by the distribution of its shapes and its man-orientation per line.
+
