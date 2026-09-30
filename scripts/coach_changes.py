@@ -104,9 +104,8 @@ def test_changes(changes, D2, ids, dates, man_tm):
     for r in changes.itertuples():
         keys, D = D2[ids[r.club]]
         n = len(keys)
-        s = sum(
-            dates[k.split("_")[0]] < r.date for k in keys
-        )  # matches before the change
+        # s = number of matches before the change
+        s = sum(dates[k.split("_")[0]] < r.date for k in keys)
         row = dict(
             club=r.club,
             change=f"{r.outgoing} -> {r.incoming}",

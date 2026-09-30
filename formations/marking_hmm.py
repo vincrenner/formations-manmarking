@@ -410,9 +410,8 @@ class MarkingHMM:
         B = kz.shape[0]
 
         A = np.broadcast_to(np.exp(logA), (B, self.S, self.S)).copy()
-        A[:, :10, :10] = (
-            tm["handoff"] * ko
-        )  # man k -> man l: hand-off to a close attacker
+        # man k -> man l: hand-off to a close attacker
+        A[:, :10, :10] = tm["handoff"] * ko
         A[:, :10, self.zonal] = tm["zonal"]
         A[:, self.zonal, :10] = tz["pickup"] * kz  # zonal -> man k: k enters the zone
         for s, name in self.others():

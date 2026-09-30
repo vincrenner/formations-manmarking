@@ -195,9 +195,8 @@ def match_phase_means(match_id, phases):
     players = tracking[tracking.team_id != BALL_ID]
     means = {}
     for section, (frame0, _) in clock_offsets(frames).items():
-        n = (
-            int(frames[frames.section == section].frame_n.max()) - frame0 + 1
-        )  # frames in this half
+        # number of frames in this half
+        n = int(frames[frames.section == section].frame_n.max()) - frame0 + 1
         for team_id in sorted(set(players.team_id)):
             full, person_id = team_positions(
                 players, directions, section, frame0, n, team_id

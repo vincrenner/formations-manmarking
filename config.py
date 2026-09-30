@@ -35,27 +35,23 @@ def _path(key, default):
 # DFL tracking data: <TRACKING_DATA_PATH>/<MatchId>/tracking.parquet
 TRACKING_DATA_PATH = _path("TRACKING_DATA_PATH", REPO_ROOT / "data" / "tracking")
 # DFL phases with formation labels (MatchId, TeamId, PhaseId, Type, StartFrame,
-# EndFrame, formation, phase_type),
-# one season (Bundesliga 2025/26: 306 matches)
+# EndFrame, formation, phase_type) of one season (Bundesliga 2025/26: 306 matches)
 PHASES_FILE = _path("PHASES_FILE", REPO_ROOT / "data" / "phases.parquet")
+
 # Inputs that ship with the repository
 CLUBS_FILE = REPO_ROOT / "data" / "clubs.json"  # {dfl_id, name} per club
-COACH_CHANGES_FILE = (
-    REPO_ROOT / "data" / "coach_changes.csv"
-)  # club, outgoing, incoming, date (public sources)
-# Outputs
-CACHE_PATH = _path(
-    "CACHE_PATH", REPO_ROOT / "data" / "cache"
-)  # intermediate arrays (derived from the inputs)
-RESULTS_PATH = _path(
-    "RESULTS_PATH", REPO_ROOT / "results"
-)  # tables (results/tables) and figures (results/figures)
+# club, outgoing, incoming, date (public sources)
+COACH_CHANGES_FILE = REPO_ROOT / "data" / "coach_changes.csv"
+
+# Outputs: intermediate arrays derived from the inputs, and the tables and figures
+CACHE_PATH = _path("CACHE_PATH", REPO_ROOT / "data" / "cache")
+RESULTS_PATH = _path("RESULTS_PATH", REPO_ROOT / "results")
 TABLES_PATH = RESULTS_PATH / "tables"
 FIGURES_PATH = RESULTS_PATH / "figures"
 
 # Size removal of the phase shapes (formations.roles.normalize): "aniso" = unit spread
-# per axis, so a shape describes
-# the arrangement only and distances are in spread units.
+# per axis, so that a shape describes the arrangement only and distances are in spread
+# units.
 SHAPE_SCALING = "aniso"
 WORKERS = int(_ENV.get("WORKERS", 20))
 
