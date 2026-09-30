@@ -3,9 +3,8 @@
     python -m scripts.figures
 
 1. fig_pipeline (Figure~\\ref{fig:pipeline}): from one tracked phase to the
-   decomposition: tracking, standardized mean position, distance between two phases,
-   distance matrix (40 phases per club), mid-block decomposition of the stable variation
-   (results/tables/decomposition.csv).
+   decomposition: tracking, distance between two standardized phases, decomposition of
+   the stable variation in mid-block and build-up (results/tables/decomposition.csv).
 2. fig_clubs_marking (Figure~\\ref{fig:clubs-marking}): (a) club man share vs distance
    to the own label template (clubs.csv), (b) block spread within the match by man-share
    quartile of team-matches (instability.csv).
@@ -21,6 +20,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap
 import numpy as np
 import pandas as pd
 
@@ -38,11 +38,20 @@ from formations.tracking import (
 from scripts.coach_changes import club_matrix, team_match_means
 from scripts.marking import MID
 
-# colors: white background, dark text, four categorical colors, gray for noise,
-# red for coach changes
+# colors: white background, dark text, blue and red for the two example phases (blue
+# is also the main data color), gray for noise, the same red for coach changes
 SURFACE, INK, INK2, GRID = "#ffffff", "#0b0b0b", "#52514e", "#e4e3df"
-C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
-NOISE, LINE_C = "#c9c8c2", "#c2410c"
+C = ["#1a80bb", "#a00000"]
+NOISE, LINE_C = "#c9c8c2", C[1]
+# distance heatmaps: dark blue = similar, through the main blue to near white
+DIST_CMAP = LinearSegmentedColormap.from_list("dist", ["#0a3350", C[0], "#eef5fa"])
+# figure 1 decomposition: teal for the team and its label, red for match and segment
+DECOMP_COLORS = {
+    "TeamId": "#0d7d87",
+    "label": "#99c6cc",
+    "team_match": "#c31e23",
+    "seg": "#ff5a5a",
+}
 
 # figure 3: (club, incoming coach, date he took office if later than the dismissal
 # in coach_changes.csv; the matches in between were under an interim coach)
@@ -51,8 +60,8 @@ CLUBS = [
     ("Eintracht Frankfurt", "Albert Riera", "2026-02-02"),
 ]
 
-# figure 1: the example phase (Bayern, 34 s, 4-2-3-1) and the one it is compared with
-# (Heidenheim, 34 s, 5-2-2-1)
+# figure 1: the example phase (Bayern, 12 s, 4-2-3-1) and the one it is compared with
+# (Heidenheim, 29 s, 5-2-2-1)
 PIPELINE_EXAMPLE = "DFL-MAT-J041VG_DFL-CLU-00000G_257_39611_Mittelfeldpressing"
 PIPELINE_OTHER = "DFL-MAT-J041UE_DFL-CLU-000018_33_33740_Mittelfeldpressing"
 
@@ -165,7 +174,7 @@ def example_tracking(row):
     return traj, mean, ball * sign[section]
 
 
-def load_pipeline_data(per_club=40):
+def load_pipeline_data():
     """Everything figure 1 shows, computed from the tracking data and the caches."""
     phases, X = labelled_shapes(("mid-block",))
     i_ex = int(np.flatnonzero((phases.sample_id == PIPELINE_EXAMPLE).to_numpy())[0])
@@ -183,20 +192,9 @@ def load_pipeline_data(per_club=40):
     ex = align(tmpl, X[i_ex])
     other = align(ex, X[i_ot])
 
-    # distance matrix of a sample of phases, per_club per club, sorted by club and label
-    sub = (
-        phases.groupby("TeamId", group_keys=False)
-        .apply(lambda g: g.sample(per_club, random_state=1))
-        .sort_values(["TeamId", "y"])
-    )
-    S = X[sub.index.to_numpy()]
-    D = np.zeros((len(S), len(S)))
-    for a in range(len(S)):
-        for b in range(a + 1, len(S)):
-            D[a, b] = D[b, a] = emd(S[a], S[b])
-
+    # team entered first, so the label's share is the part beyond the team
     decomp = pd.read_csv(TABLES_PATH / "decomposition.csv")
-    decomp = decomp[(decomp.ptype == "mid-block") & (decomp.model == "label first")]
+    decomp = decomp[decomp.model == "team first"]
     return dict(
         row=row,
         traj=traj,
@@ -206,12 +204,8 @@ def load_pipeline_data(per_club=40):
         other=other,
         d_ex=emd(ex, other),
         other_row=phases.iloc[i_ot],
-        n_phases=len(phases),
-        per_club=per_club,
-        D=D,
-        teams=sub.TeamId.to_numpy(),
         names=club_names(),
-        decomp=decomp.set_index("term"),
+        decomp=decomp.set_index(["ptype", "term"]),
     )
 
 
@@ -234,16 +228,16 @@ def pitch(ax, xlim=(-52.5, 52.5), ylim=(-34, 34)):
 
 
 def draw_pipeline_figure(data, name=None):
-    """Figure 1: from one tracked phase to the decomposition, five panels."""
+    """Figure 1: from one tracked phase to the decomposition, three panels."""
     row, traj, mean, ball, ex, other = (
         data[k] for k in ("row", "traj", "mean", "ball", "ex", "other")
     )
     names = data["names"]
     fig, axes = plt.subplots(
         1,
-        5,
-        figsize=(19, 4.4),
-        gridspec_kw={"width_ratios": [1.55, 1, 1, 1.1, 1.05], "wspace": 0.3},
+        3,
+        figsize=(14, 4.4),
+        gridspec_kw={"width_ratios": [1.55, 1, 1.45], "wspace": 0.3},
     )
 
     # a) tracking
@@ -281,23 +275,8 @@ def draw_pipeline_figure(data, name=None):
         f"{names[row.TeamId]}, mid-block, {row.seconds:.0f} s, label {row.formation}",
     )
 
-    # b) standardized mean position
+    # b) two standardized phases
     ax = axes[1]
-    ax.scatter(
-        ex[:, 0], ex[:, 1], s=70, color=C[0], edgecolor=SURFACE, lw=1.2, zorder=5
-    )
-    for k, pt in enumerate(ex):
-        ax.annotate(
-            str(k + 1), pt, (5, 4), textcoords="offset points", fontsize=8.5, color=INK2
-        )
-    panel_title(
-        ax,
-        "b) Mean position, standardized",
-        "Role slots; centred, scaled by x and y spread",
-    )
-
-    # c) two phases
-    ax = axes[2]
     o = data["other_row"]
     ax.scatter(
         ex[:, 0],
@@ -333,90 +312,86 @@ def draw_pipeline_figure(data, name=None):
     )
     panel_title(
         ax,
-        "c) Distance between two phases",
-        f"Mean matched move (EMD) = {data['d_ex']:.2f}",
+        "b) Distance between two phases",
+        f"Standardized mean positions; mean matched move = {data['d_ex']:.2f}",
     )
-    for ax in axes[1:3]:
-        ax.set_aspect("equal")
-        ax.set_xlim(-2.4, 2.4)
-        ax.set_ylim(-2.4, 2.4)
-        ax.axhline(0, color=GRID, lw=0.6, zorder=0)
-        ax.axvline(0, color=GRID, lw=0.6, zorder=0)
-        ax.set_xlabel("Spread units")
-        style(ax)
-    axes[1].set_ylabel("Spread units")
-    axes[2].set_yticklabels([])
+    ax.set_aspect("equal")
+    ax.set_xlim(-2.4, 2.4)
+    ax.set_ylim(-2.4, 2.4)
+    ax.axhline(0, color=GRID, lw=0.6, zorder=0)
+    ax.axvline(0, color=GRID, lw=0.6, zorder=0)
+    ax.set_xlabel("Spread units")
+    ax.set_ylabel("Spread units")
+    style(ax)
 
-    # d) matrix
-    ax = axes[3]
-    D, teams = data["D"], data["teams"]
-    im = ax.imshow(
-        D,
-        cmap="Blues_r",
-        vmin=np.percentile(D[D > 0], 2),
-        vmax=np.percentile(D[D > 0], 98),
-    )
-    bounds = np.flatnonzero(teams[1:] != teams[:-1]) + 1
-    for bnd in bounds:
-        ax.axhline(bnd - 0.5, color=SURFACE, lw=0.4)
-        ax.axvline(bnd - 0.5, color=SURFACE, lw=0.4)
-    centres = [(a + b) / 2 for a, b in zip(np.r_[0, bounds], np.r_[bounds, len(teams)])]
-    ax.set_xticks(centres)
-    ax.set_xticklabels(
-        [short(names[t]) for t in pd.unique(teams)], rotation=90, fontsize=7
-    )
-    ax.set_yticks([])
-    ax.tick_params(length=0, colors=INK2)
-    cb = fig.colorbar(im, ax=ax, fraction=0.046, pad=0.02)
-    cb.set_label("EMD (spread units)", fontsize=8.5)
-    cb.ax.tick_params(labelsize=8, colors=INK2)
-    cb.outline.set_visible(False)
-    panel_title(
-        ax,
-        "d) Distance between all phases",
-        f"{data['n_phases']:,} phases; {data['per_club']} per club shown, "
-        "sorted by club",
-    )
-
-    # e) decomposition donut
-    ax = axes[4]
+    # c) decomposition: one stacked bar per phase type, team entered before the label
+    ax = axes[2]
     dcp = data["decomp"]
-    terms = ["label", "TeamId", "team_match", "seg"]
-    vals = list(100 * dcp.share_stable_corrected[terms])
-    noise = 100 * (1 - dcp.share_total_corrected[terms].sum())
-    labels = ["Formation label", "Team (beyond label)", "Match", "Line-up segment"]
-    wedges, _ = ax.pie(
-        vals,
-        colors=C,
-        startangle=90,
-        counterclock=False,
-        wedgeprops={"width": 0.38, "edgecolor": SURFACE, "linewidth": 2},
-    )
-    ax.text(
-        0,
-        0,
-        f"Stable part\n({noise:.0f}% of all\nvariation is\nphase noise)",
-        ha="center",
-        va="center",
-        fontsize=8.5,
-        color=INK,
-    )
+    terms = ["TeamId", "label", "team_match", "seg"]
+    labels = ["Team", "Formation label (beyond team)", "Match", "Line-up segment"]
+    ptypes = [("mid-block", "Mid-block"), ("build-up", "Build-up")]
+    for i, (pt, pt_name) in enumerate(ptypes):
+        vals = 100 * dcp.loc[pt].share_stable_corrected[terms].to_numpy()
+        stable = 100 * dcp.loc[pt].share_total_corrected[terms].sum()
+        left = 0
+        for term, lab, v in zip(terms, labels, vals):
+            ax.barh(
+                i,
+                v,
+                left=left,
+                height=0.42,
+                color=DECOMP_COLORS[term],
+                edgecolor=SURFACE,
+                lw=1.5,
+                label=lab if i == 0 else None,
+            )
+            dark = term in ("TeamId", "team_match")
+            ax.text(
+                left + v / 2,
+                i,
+                f"{v:.0f}",
+                ha="center",
+                va="center",
+                fontsize=8.5,
+                color=SURFACE if dark else INK,
+            )
+            left += v
+        ax.text(
+            -2,
+            i - 0.26,
+            f"{pt_name}",
+            ha="left",
+            va="bottom",
+            fontsize=9.5,
+            color=INK,
+        )
+        ax.text(
+            101,
+            i - 0.26,
+            f"stable part = {stable:.0f}% of all variation",
+            ha="right",
+            va="bottom",
+            fontsize=8.5,
+            style="italic",
+            color=INK2,
+        )
+    ax.set_xlim(-2, 101)
+    ax.set_ylim(1.35, -0.75)
+    ax.set_box_aspect(1 / 1.45)  # as tall as panel b
+    ax.axis("off")
     ax.legend(
-        wedges,
-        [f"{lab} ({v:.0f}%)" for lab, v in zip(labels, vals)],
         loc="upper center",
-        bbox_to_anchor=(0.5, 0.02),
+        bbox_to_anchor=(0.5, -0.2),
         ncol=2,
         frameon=False,
         fontsize=8.5,
         handlelength=1,
-        columnspacing=1,
+        columnspacing=1.2,
     )
-    ax.set_aspect("equal")
     panel_title(
         ax,
-        "e) What explains the mid-block",
-        "Noise-corrected share of the stable variation",
+        "c) What explains the shape",
+        "Share of the stable variation (%), noise-corrected; the rest is noise",
     )
     if name:
         save(fig, name)
@@ -534,7 +509,7 @@ def draw_coach_figure(clubs=CLUBS, name=None):
         ax = axes[0]
         ax.imshow(
             D,
-            cmap="Blues_r",
+            cmap=DIST_CMAP,
             vmin=np.percentile(D[D > 0], 2),
             vmax=np.percentile(D[D > 0], 98),
         )

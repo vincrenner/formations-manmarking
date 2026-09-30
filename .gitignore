@@ -4,7 +4,7 @@ data/*
 !data/clubs.json
 !data/coach_changes.csv
 results/
-results_cut/
+results_uncut/
 logs/
 
 # Earlier exploratory work (not part of the publication)

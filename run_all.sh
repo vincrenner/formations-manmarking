@@ -1,13 +1,14 @@
 #!/bin/bash
 # Reproduces every result of the abstract from the tracking data and the phase table (paths in .env).
-# Runtimes on 20 cores: prepare 4 min, templates 15 min, decomposition 1 h, HMM features 15 min, HMM fit ~4 h,
-# HMM scoring ~1.5 h, the rest a few minutes.
+# Runtimes on 20 cores (2.2 h in total): cut_breaks 5 min, prepare 4 min, decomposition 35 min, HMM features 4 min,
+# HMM fit 80 min, the rest a few minutes each.
 set -e
 cd "$(dirname "$0")"
 PY=${PYTHON:-python}
 export OMP_NUM_THREADS=1  # the scripts parallelise over processes
 mkdir -p logs
 
+$PY -m scripts.cut_breaks                     > logs/cut_breaks.log 2>&1
 $PY -m scripts.prepare                        > logs/prepare.log 2>&1
 $PY -m scripts.label_lineup                   > logs/label_lineup.log 2>&1
 $PY -m scripts.templates                      > logs/templates.log 2>&1

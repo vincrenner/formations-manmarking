@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
-from config import CACHE_PATH, FPS, PHASES_FILE, SHAPE_SCALING, WORKERS
+from config import CACHE_PATH, FPS, SHAPE_SCALING, WORKERS
 from formations.roles import normalize
 from formations.tracking import (
     MissingTrackingError,
@@ -64,6 +64,7 @@ SUB_MIN_SECONDS = (
     30  # players appearing later than this into a half came on as substitutes
 )
 
+CUT_PHASES = CACHE_PATH / "phases_cut.parquet"  # PHASES_FILE cut at the first break
 PHASE_MEANS = CACHE_PATH / "phase_means.npz"
 CLOCK_OFFSETS = CACHE_PATH / "clock_offsets.parquet"
 SUBSTITUTIONS = CACHE_PATH / "substitutions.parquet"
@@ -75,16 +76,25 @@ def merged(a):
     return np.vectorize(MERGE.get)(np.asarray(a))
 
 
+def read_phases(path):
+    """A phase table with integer frames (rows without start or end frame dropped)."""
+    p = pd.read_parquet(path)
+    p = p[p.StartFrame.notna() & p.EndFrame.notna()].copy()
+    cols = ["StartFrame", "EndFrame", "PhaseId"]
+    p[cols] = p[cols].astype(int)
+    return p
+
+
 def load_phases():
-    """All phases of PHASES_FILE, with a unique `sample_id`.
+    """All phases, out-of-possession phases cut at their first break (CUT_PHASES, written
+    by scripts.cut_breaks from PHASES_FILE), with a unique `sample_id`.
 
     Adds `ptype` (build-up, mid-block, low-block; NaN for the high press) and `block`
     (high, mid, low; NaN in possession).
     """
-    p = pd.read_parquet(PHASES_FILE)
-    p = p[p.StartFrame.notna() & p.EndFrame.notna()].copy()
-    cols = ["StartFrame", "EndFrame", "PhaseId"]
-    p[cols] = p[cols].astype(int)
+    if not CUT_PHASES.exists():
+        raise FileNotFoundError(f"{CUT_PHASES} missing: run scripts.cut_breaks first")
+    p = read_phases(CUT_PHASES)
 
     # PhaseId alone is not unique: a phase with a formation change is split into two
     # rows

@@ -21,8 +21,8 @@ Copy `.env.example` to `.env` and set the paths. Intermediate arrays go to `data
 
 ## Running
 
-Python 3.9+, `pip install -r requirements.txt`. Everything, in order (about 7 hours on 20 cores, most of it the HMM
-fit):
+Python 3.9+, `pip install -r requirements.txt`. Everything, in order (about 2.5 hours on 20 cores, most of it the HMM
+fit and the distance matrices):
 
 ```
 ./run_all.sh
@@ -30,6 +30,7 @@ fit):
 
 | Step | Script | Output |
 |---|---|---|
+| Out-of-possession phases cut at the first break of the block | `scripts/cut_breaks.py` | `data/cache/phases_cut.parquet`, `breaks.csv` |
 | Phase mean positions, substitutions, match times and dates | `scripts/prepare.py` | `data/cache` |
 | Label changes vs substitutions and half-time | `scripts/label_lineup.py` | `label_lineup.csv` |
 | Out-of-fold label templates, distance of each phase to its label | `scripts/templates.py` | `template_scores.csv` |
@@ -39,6 +40,9 @@ fit):
 | Man-marking vs distance to the label and block instability | `scripts/instability.py` | `instability*.csv`, `clubs.csv` |
 | Blind shape-break search and coach changes | `scripts/coach_changes.py` | `coach_blind_search.csv`, `coach_changes.csv` |
 | Figures of the abstract | `scripts/figures.py` | `fig_pipeline.pdf`, `fig_clubs_marking.pdf`, `fig_coach_changes.pdf` |
+
+`notebooks/abstract_figures.ipynb` holds the same plotting code inline for editing; rebuild and run it with
+`python -m scripts.figures_notebook` after changing `scripts/figures.py`.
 
 Library code is in `formations/`: tracking data and direction of play (`tracking.py`), phases, shapes and line-up
 segments (`phases.py`), role alignment and the earth mover's distance (`roles.py`), the distance-based decomposition
@@ -50,15 +54,20 @@ segments (`phases.py`), role alignment and the earth mover's distance (`roles.py
 |---|---|
 | 99% of label changes at a substitution or half-time; same label in and out of possession | `label_lineup.csv` (`recall` of own substitutions + half-time; `same_label_in_possession`) |
 | Three quarters phase noise; label 18% / 11%, beyond team 7% / 4%; team 21% / 30%; match 48% / 41% (mid-block / build-up) | `decomposition.csv` (`share_stable_corrected`; label and match from "label first", team and label beyond team from "team first"; noise = 1 - sum of `share_total_corrected`) |
-| 26% of mid-block defender-time man-marking | `marking_states.csv` |
-| Split-half reliability 0.94 | `marking_reliability.csv` (`man`, `rho_half`) |
-| Placebo attackers marked five to ten times less | `marking_placebo.csv` |
+| 23% of mid-block defender-time man-marking | `marking_states.csv` |
+| Split-half reliability 0.95 | `marking_reliability.csv` (`man`, `rho_half`) |
+| Placebo attackers marked six to twelve times less | `marking_placebo.csv` |
 | Heidenheim, Stuttgart and Bayern most man-oriented | `marking_clubs.csv`, `clubs.csv` |
-| Man-marking barely moves the average block but makes it unstable (rank correlation 0.69) | `instability_summary.csv` |
+| Man-marking barely moves the average block but makes it unstable (rank correlation 0.66) | `instability_summary.csv` |
 | Blind search finds Mainz, Wolfsburg, Augsburg; 7 of 9 testable coach changes split the shape (p < 0.02); Mainz and Frankfurt | `coach_blind_search.csv`, `coach_changes.csv` |
 
 ## Methods in brief
 
+- **Phases**: the DFL phases of `PHASES_FILE`. An out-of-possession phase ends at its first break: at least 6 of the
+  10 outfield players bypassed by the ball and the block's centroid retreating towards its own goal faster than
+  2 m/s for 0.4 s (`formations/breaks.py`); cut phases with less than 4 s of intact play are dropped. This removes
+  the recovery runs after a ball over the block, which are neither the block's shape nor its marking (26% of
+  high-press, 26% of mid-block and 33% of low-block time, `breaks.csv`).
 - **Shape of a phase**: every outfield player's mean position over the phase, in the team's direction of play
   (orientation per half from the teams' mean x), centred and scaled to unit spread per axis, so only the arrangement
   counts. Shapes are compared by the earth mover's distance after optimal (Hungarian) role assignment.
