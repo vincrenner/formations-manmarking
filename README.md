@@ -4,9 +4,23 @@ Code for the abstract *4-2-3-1 on Paper, Man-to-Man on the Pitch: What Formation
 (`abstract.md`): how much of a team's organization on the pitch its formation label describes, and how man-oriented
 defending explains the rest. Bundesliga 2025/26, 306 matches.
 
+> [!IMPORTANT]
+> **The data are not public.** The analysis uses official tracking data of the Deutsche Fußball Liga (DFL), recorded
+> with TRACAB, and the DFL's phases of play with formation labels. Licensing agreements with the DFL do not allow us
+> to publish them, so this repository contains the code only and the results cannot be reproduced without access to
+> the data.
+>
+> To try the code on real data, use the public DFL sample of seven matches (Bassek, Rein, Weber & Memmert 2025, *An
+> integrated dataset of spatiotemporal and event data in elite soccer*, Scientific Data,
+> [doi:10.1038/s41597-025-04505-y](https://doi.org/10.1038/s41597-025-04505-y); data on figshare,
+> [doi:10.6084/m9.figshare.28196177](https://doi.org/10.6084/m9.figshare.28196177), CC BY 4.0). Its position files
+> have the same format as ours and load with `scripts/convert_dfl_xml.py` (see [Data](#data)). It has no phases of
+> play or formation labels, so the tracking functions in `formations/tracking.py` run on it, but the pipeline
+> (`run_all.sh`) does not.
+
 ## Data
 
-The two inputs are proprietary and not part of this repository.
+The two inputs are proprietary and not part of this repository (see above).
 
 | Input | Setting | Content |
 |---|---|---|
@@ -15,6 +29,18 @@ The two inputs are proprietary and not part of this repository.
 
 Shipped with the repository: `data/clubs.json` (DFL club ids and names) and `data/coach_changes.csv` (the season's
 coach changes, from public sources).
+
+The tracking parquet files are the DFL position XML files (`positions_raw_observed`), one row per frame and object,
+with ball possession and status copied from the ball to every row of its frame. To convert XML files, such as the
+public sample's `DFL_04_03_positions_raw_observed_*.xml`, into `TRACKING_DATA_PATH`:
+
+```
+python -m scripts.convert_dfl_xml path/to/DFL_04_03_positions_raw_observed_*.xml
+```
+
+Then `formations.tracking.load_match("DFL-MAT-J03WOH")`, `compute_orientation`, `match_phase_means` and
+`match_streams` work on those matches. The last two need a phase table, and `match_streams` takes the ball possession
+codes from out-of-possession phases.
 
 Copy `.env.example` to `.env` and set the paths. Intermediate arrays go to `data/cache`, tables to
 `results/tables`, figures to `results/figures` (all ignored by git).
