@@ -313,16 +313,16 @@ def draw_pipeline_figure(data, name=None):
     panel_title(
         ax,
         "b) Distance between two phases",
-        f"Standardized mean positions; mean matched move = {data['d_ex']:.2f}",
+        "Standardized mean positions",
     )
     ax.set_aspect("equal")
     ax.set_xlim(-2.4, 2.4)
     ax.set_ylim(-2.4, 2.4)
     ax.axhline(0, color=GRID, lw=0.6, zorder=0)
     ax.axvline(0, color=GRID, lw=0.6, zorder=0)
-    ax.set_xlabel("Spread units")
-    ax.set_ylabel("Spread units")
     style(ax)
+    ax.set_xticks([])
+    ax.set_yticks([])
 
     # c) decomposition: one stacked bar per phase type, team entered before the label
     ax = axes[2]
@@ -391,7 +391,7 @@ def draw_pipeline_figure(data, name=None):
     panel_title(
         ax,
         "c) What explains the shape",
-        "Share of the stable variation (%), noise-corrected; the rest is noise",
+        "Share of the stable variation (%)",
     )
     if name:
         save(fig, name)
