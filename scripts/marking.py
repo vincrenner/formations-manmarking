@@ -109,25 +109,26 @@ _G = {}
 def _init(source, attackers):
     """Worker set-up.
 
-    source "mid": the fit's phases with the fitted slots; "blocks": all out-of-
-    possession phases, slots re-estimated from each phase's own frames.
+    source "mid": the fit's phases; "blocks": all out-of-possession phases. Either way
+    the zonal slots are estimated from each phase's own frames (Eq. 5), shrunk towards
+    the habitual slots of the source. The fit stores slots for its training phases only;
+    the held-out phases would otherwise keep the bare habitual slot.
     """
-    idx, feats = load_features(MID if source == "mid" else BLOCKS, ATTACKERS[attackers])
+    d = MID if source == "mid" else BLOCKS
+    idx, feats = load_features(d, ATTACKERS[attackers])
     m = MarkingHMM()
-    m.load(MODEL, slots=source == "mid")
+    m.load(MODEL, slots=False)
     m.no_self = attackers == "mates"
-    if source == "blocks":
-        m.anchor = np.load(BLOCKS / "habit_slots.npy")
-        m.slots = np.zeros((len(idx), 10, 2))
+    m.anchor = np.load(d / "habit_slots.npy")
+    m.slots = np.zeros((len(idx), 10, 2))
     _G.update(idx=idx, feats=feats, model=m, source=source)
 
 
 def _score_batch(batch):
-    """Occupancies of a batch of phases (for the blocks, the zonal slots are estimated
-    first, with all other parameters frozen)."""
+    """Occupancies of a batch of phases (the zonal slots are estimated first, with all
+    other parameters frozen)."""
     idx, feats, m = _G["idx"], _G["feats"], _G["model"]
-    if _G["source"] == "blocks":
-        m.update_slots(feats, idx, batch, m.slots)
+    m.update_slots(feats, idx, batch, m.slots)
     gamma = m.posteriors(feats, idx, batch)[0]
     return pd.DataFrame(m.occupancies_from(gamma, feats, idx, batch))
 
@@ -165,7 +166,7 @@ def cmd_score(a):
     names = {c["dfl_id"]: c["name"] for c in json.load(open(CLUBS_FILE))}
     phases = load_phases().set_index("sample_id")
 
-    # mid-block, with the slots of the fit
+    # mid-block, with the fitted parameters
     n_mid = len(pd.read_parquet(MID / "index.parquet"))
     occ = score("mid", "observed", np.arange(n_mid), a.workers)
     occ.to_parquet(MID / "occupancy.parquet")
@@ -187,7 +188,7 @@ def cmd_score(a):
     ph["club"] = ph.TeamId.map(names)
     ph.to_parquet(MID / "phases.parquet")
 
-    # share of defender-time per state (the 26% man-marking of the abstract)
+    # share of defender-time per state (the 23% man-marking of the abstract)
     shares = occ[["man", "zonal", "press", "roam", "recovery"]].mean()
     print(
         f"mid-block: {len(occ)} defender-phases; share of defender-time per state:",
@@ -202,23 +203,18 @@ def cmd_score(a):
             dict(
                 phases=len(g),
                 man=np.average(g.man, weights=g["T"]),
-                man_press=np.average(g.man + g.press, weights=g["T"]),
             )
         )
 
     clubs = ph.groupby("club").apply(club_row)
-    clubs = clubs.sort_values("man_press", ascending=False)
+    clubs = clubs.sort_values("man", ascending=False)
     print("\nper club (phase-length weighted):\n", clubs.round(3).to_string())
     clubs.to_csv(TABLES_PATH / "marking_clubs.csv")
 
     # per line (back, midfield, front) of the label
     occ = occ[occ.sample_id.map(phases.formation).str.match(r"^\d-\d")].copy()
     occ["line"] = lines(occ, phases.formation)
-    by_line = (
-        occ.assign(man_press=occ.man + occ.press)
-        .groupby("line")[["man", "man_press"]]
-        .mean()
-    )
+    by_line = occ.groupby("line")[["man"]].mean()
     print("\nby line:\n", by_line.round(3).to_string())
     by_line.to_csv(TABLES_PATH / "marking_lines.csv")
 

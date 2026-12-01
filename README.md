@@ -60,10 +60,11 @@ fit and the distance matrices):
 | Phase mean positions, substitutions, match times and dates | `scripts/prepare.py` | `data/cache` |
 | Label changes vs substitutions and half-time | `scripts/label_lineup.py` | `label_lineup.csv` |
 | Out-of-fold label templates, distance of each phase to its label | `scripts/templates.py` | `template_scores.csv` |
+| Baselines for the label templates: EFPI (Bekkers 2025) and chance | `scripts/efpi.py` | `template_baselines.csv` |
 | EMD between all phases, noise-corrected nested decomposition | `scripts/decomposition.py` | `decomposition.csv` |
 | Marking HMM: features, EM fit on the mid-block, scoring (also against placebo attackers) | `scripts/marking.py` | `marking_states.csv`, `marking_clubs.csv`, `marking_lines.csv` |
 | Split-half reliability and placebos of the man-marking measure | `scripts/marking_checks.py` | `marking_reliability.csv`, `marking_placebo.csv` |
-| Man-marking vs distance to the label and block instability | `scripts/instability.py` | `instability*.csv`, `clubs.csv` |
+| Man-marking vs distance to the label and block instability; offset of the average shape vs spread | `scripts/instability.py` | `instability*.csv`, `clubs.csv` |
 | Blind shape-break search and coach changes | `scripts/coach_changes.py` | `coach_blind_search.csv`, `coach_changes.csv` |
 | Figures of the abstract | `scripts/figures.py` | `fig_pipeline.pdf`, `fig_clubs_marking.pdf`, `fig_coach_changes.pdf` |
 
@@ -84,7 +85,7 @@ segments (`phases.py`), role alignment and the earth mover's distance (`roles.py
 | Split-half reliability 0.95 | `marking_reliability.csv` (`man`, `rho_half`) |
 | Placebo attackers marked six to twelve times less | `marking_placebo.csv` |
 | Heidenheim, Stuttgart and Bayern most man-oriented | `marking_clubs.csv`, `clubs.csv` |
-| Man-marking barely moves the average block but makes it unstable (rank correlation 0.66) | `instability_summary.csv` |
+| Man-marking barely moves the average block but makes it unstable (rank correlation 0.66) | `instability_summary.csv` (spread); `instability_offset.csv` (`offset_corrected`), `instability_direction.csv` |
 | Blind search finds Mainz, Wolfsburg, Augsburg; 7 of 9 testable coach changes split the shape (p < 0.02); Mainz and Frankfurt | `coach_blind_search.csv`, `coach_changes.csv` |
 
 ## Methods in brief

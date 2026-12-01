@@ -4,18 +4,19 @@ coach?
     python -m scripts.coach_changes
 
 Per team-match with at least 5 mid-block phases: the role-aligned mean of its
-size-normalized mid-block phase shapes; per club, the EMD between its match means,
-matches in date order.
-1. Blind search: for every club, the single cut of its match sequence into before /
-   after (at least 5 matches each) with the highest PERMANOVA R2 (1 - within / total sum
-   of squared EMDs); p = share of random match orders whose best cut reaches this R2
-   (200 permutations).
-2. Every coach change of the season (data/coach_changes.csv, public sources): R2 of the
-   cut at the change (at least 3 matches on each side), its rank among all cuts, p =
-   share of random match orders in which the same cut reaches this R2 (500
-   permutations); man share (man-marking + pressing, mid-block) before and after, with a
-   bootstrap 95% interval of the difference over team-matches.
-Writes results/tables/coach_blind_search.csv and coach_changes.csv.
+size-normalized mid-block phase shapes, and its man share (phases weighted by length).
+
+Every coach change of the season (data/coach_changes.csv, public sources) compares the
+outgoing coach's tenure with the incoming coach's, and nothing else: matches under an
+interim coach and under earlier or later coaches are left out; a change is tested with
+at least 3 matches on each side. Shape and man share get the same measure, the
+PERMANOVA R2 (the share of the variation between the matches that lies between the two
+tenures) from the squared distances between the matches: squared EMD between mean
+shapes, or the squared difference of man shares.
+Reference (placebo): every split with at least 3 matches on each side inside a single
+coach's tenure, pooled over all clubs; the share of them that reach the change's R2. It
+asks whether a coaching change is larger than an ordinary break within a season.
+Writes results/tables/coach_changes.csv and coach_changes_overall.csv.
 """
 
 import json
@@ -29,6 +30,8 @@ from formations.roles import emd, mean_shape
 from scripts.marking import MID
 
 MIN_PHASES = 5  # a team-match needs this many mid-block phases for a mean shape
+MIN_SIDE = 3  # matches on each side of a split
+MEASURES = ("shape", "man")
 
 
 def team_match_means():
@@ -43,6 +46,15 @@ def team_match_means():
     rows_of = pd.Series(np.arange(len(phases)), index=phases.key).groupby(level=0)
     means = {k: mean_shape(list(X[i.to_numpy()]))[0] for k, i in rows_of}
     return phases, X, means
+
+
+def man_per_match():
+    """Man share per team-match, phases weighted by length."""
+    ph = pd.read_parquet(MID / "phases.parquet")
+    ph["key"] = ph.MatchId + "_" + ph.TeamId
+    return ph.groupby("key")[["man", "T"]].apply(
+        lambda g: np.average(g.man, weights=g["T"])
+    )
 
 
 def club_matrix(team_id, phases, means, dates):
@@ -65,87 +77,75 @@ def split_r2(D2, s):
     return 1 - within / total
 
 
-def blind_search(D2, names, dates):
-    """For every club, the best single cut of its season and its permutation p-value."""
+def tenures(keys, dates, changes):
+    """Coach index per match (0, 1, ... in order of the club's changes), -1 under an
+    interim coach. A match on the day of a dismissal was the old coach's last."""
+    d = pd.DatetimeIndex([dates[k.split("_")[0]] for k in keys])
+    coach = np.zeros(len(keys), int)
+    for i, ch in enumerate(changes.sort_values("date").itertuples()):
+        first = ch.first_match if pd.notna(ch.first_match) else ch.date
+        coach[np.asarray(d.normalize() > ch.date)] = -1
+        coach[np.asarray(d >= first)] = i + 1
+    return coach
+
+
+def club_data(team, phases, means, dates, man, changes):
+    """The club's matches in date order: coach index, man share, and per measure the
+    squared distances between the matches."""
+    keys, D = club_matrix(team, phases, means, dates)
+    m = man.reindex(keys).to_numpy()
+    return dict(
+        coach=tenures(keys, dates, changes),
+        man_share=m,
+        shape=D**2,
+        man=(m[:, None] - m[None, :]) ** 2,
+    )
+
+
+def placebo(clubs):
+    """R2 of every split inside a single coach's tenure, pooled over all clubs, per
+    measure."""
+    out = {x: [] for x in MEASURES}
+    for c in clubs.values():
+        for t in set(c["coach"]) - {-1}:
+            idx = np.flatnonzero(c["coach"] == t)
+            for x in MEASURES:
+                D2 = c[x][np.ix_(idx, idx)]
+                out[x] += [split_r2(D2, s) for s in range(MIN_SIDE, len(idx) - MIN_SIDE + 1)]
+    return {x: np.array(r) for x, r in out.items()}
+
+
+def test_changes(changes, clubs, ids, null):
+    """For every coach change: R2 of shape and man share between the outgoing and the
+    incoming coach's tenures, against the placebo, and the man share under each."""
     rows = []
-    for team, (keys, D) in D2.items():
-        n = len(keys)
-        cuts = range(5, n - 5)  # at least 5 matches on each side
-        r2 = [split_r2(D, s) for s in cuts]
-        best = int(np.argmax(r2))
-        s = cuts[best]
-
-        # null: the best cut of the same matches in random order
-        rng = np.random.default_rng(0)
-        null = []
-        for _ in range(200):
-            p = rng.permutation(n)
-            Dp = D[np.ix_(p, p)]
-            null.append(max(split_r2(Dp, t) for t in cuts))
-
-        rows.append(
-            dict(
-                club=names[team],
-                matches=n,
-                split_after=dates[keys[s - 1].split("_")[0]].date(),
-                before=s,
-                R2=round(r2[best], 3),
-                p=round(float(np.mean(np.array(null) >= r2[best])), 3),
-            )
-        )
-    return pd.DataFrame(rows).sort_values("R2", ascending=False)
-
-
-def test_changes(changes, D2, ids, dates, man_tm):
-    """For every coach change: the shape split at the change, and the man share
-    before and after it."""
-    rows = []
-    rng = np.random.default_rng(0)
     for r in changes.itertuples():
-        keys, D = D2[ids[r.club]]
-        n = len(keys)
-        # s = number of matches before the change
-        s = sum(dates[k.split("_")[0]] < r.date for k in keys)
+        c = clubs[ids[r.club]]
+        same = changes[changes.club == r.club].sort_values("date").reset_index()
+        i = int(same.index[same.date == r.date][0])  # change i: coach i -> coach i + 1
+        idx = np.flatnonzero((c["coach"] == i) | (c["coach"] == i + 1))
+        s = int((c["coach"][idx] == i).sum())
+        n = len(idx)
+        first = r.first_match if pd.notna(r.first_match) else r.date
         row = dict(
             club=r.club,
             change=f"{r.outgoing} -> {r.incoming}",
             date=r.date.date(),
+            first_match=first.date(),
             before=s,
+            after=n - s,
         )
-        if s < 3 or n - s < 3:  # too early or too late in the season to test
+        if s < MIN_SIDE or n - s < MIN_SIDE:  # too early or too late to test
             rows.append(row)
             continue
 
-        # shape: R2 of the cut at the change, its rank among all cuts, and the share of
-        # random match orders in which the same cut does as well
-        r2 = split_r2(D, s)
-        allr2 = [split_r2(D, t) for t in range(3, n - 2)]
-        rank = 1 + sum(v > r2 for v in allr2)
-        null = [
-            split_r2(D[np.ix_(p, p)], s)
-            for p in (rng.permutation(n) for _ in range(500))
-        ]
-
-        # man share per team-match, before vs after, with a bootstrap over team-matches
-        m = np.array([man_tm.get(k, np.nan) for k in keys])
-        before, after = np.nanmean(m[:s]), np.nanmean(m[s:])
-        boot = [
-            np.nanmean(rng.choice(m[s:], n - s)) - np.nanmean(rng.choice(m[:s], s))
-            for _ in range(1000)
-        ]
-        lo, hi = np.percentile(boot, 2.5), np.percentile(boot, 97.5)
-
-        rows.append(
-            dict(
-                row,
-                R2_at_change=round(r2, 3),
-                rank_among_cuts=f"{rank}/{len(allr2)}",
-                p_shuffled=round(float(np.mean(np.array(null) >= r2)), 3),
-                man_before=round(before, 3),
-                man_after=round(after, 3),
-                diff_CI=f"[{lo:+.3f}, {hi:+.3f}]",
-            )
-        )
+        for x in MEASURES:
+            r2 = split_r2(c[x][np.ix_(idx, idx)], s)
+            row[f"R2_{x}"] = round(r2, 3)
+            row[f"placebo_{x}"] = round(float(np.mean(null[x] >= r2)), 3)
+        m = c["man_share"][idx]
+        row["man_before"], row["man_after"] = round(m[:s].mean(), 3), round(m[s:].mean(), 3)
+        rows.append(row)
     return pd.DataFrame(rows)
 
 
@@ -154,34 +154,36 @@ def main():
     names = {c["dfl_id"]: c["name"] for c in json.load(open(CLUBS_FILE))}
     ids = {v: k for k, v in names.items()}
     dates = match_dates()
+    changes = pd.read_csv(COACH_CHANGES_FILE, parse_dates=["date", "first_match"])
 
-    # squared EMD between each club's match means, matches in date order
     phases, _, means = team_match_means()
-    D2 = {}
-    for team in sorted(phases.TeamId.unique()):
-        keys, D = club_matrix(team, phases, means, dates)
-        D2[team] = (keys, D**2)
+    man = man_per_match()
+    clubs = {
+        team: club_data(
+            team, phases, means, dates, man, changes[changes.club == names[team]]
+        )
+        for team in sorted(phases.TeamId.unique())
+    }
 
-    blind = blind_search(D2, names, dates)
-    print("blind search, best single cut per club:\n", blind.to_string(index=False))
+    null = placebo(clubs)
+    overall = {}
+    for x in MEASURES:
+        overall.update(
+            {
+                f"placebo_splits_{x}": len(null[x]),
+                f"placebo_R2_median_{x}": np.median(null[x]),
+                f"placebo_R2_95_{x}": np.percentile(null[x], 95),
+            }
+        )
+    overall = pd.Series(overall).round(3)
+    print("placebo splits inside single tenures:\n", overall.to_string())
 
-    # man share (man-marking + pressing) per team-match, phases weighted by length
-    ph = pd.read_parquet(MID / "phases.parquet")
-    ph["key"] = ph.MatchId + "_" + ph.TeamId
-    man_tm = ph.groupby("key").apply(
-        lambda g: np.average(g.man + g.press, weights=g["T"])
-    )
-
-    changes = pd.read_csv(COACH_CHANGES_FILE, parse_dates=["date"])
-    t = test_changes(changes, D2, ids, dates, man_tm)
-    print("\ncoach changes:\n", t.to_string(index=False))
-    tested = t.p_shuffled.notna()
-    n_split = (t.p_shuffled[tested] < 0.02).sum()
-    print(f"{n_split} of {tested.sum()} testable changes split the shapes at p < 0.02")
+    t = test_changes(changes, clubs, ids, null)
+    print("\ncoach changes:\n", t.T.to_string())
 
     TABLES_PATH.mkdir(parents=True, exist_ok=True)
-    blind.to_csv(TABLES_PATH / "coach_blind_search.csv", index=False)
     t.to_csv(TABLES_PATH / "coach_changes.csv", index=False)
+    overall.to_csv(TABLES_PATH / "coach_changes_overall.csv", header=["value"])
 
 
 if __name__ == "__main__":

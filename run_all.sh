@@ -12,7 +12,9 @@ $PY -m scripts.cut_breaks                     > logs/cut_breaks.log 2>&1
 $PY -m scripts.prepare                        > logs/prepare.log 2>&1
 $PY -m scripts.label_lineup                   > logs/label_lineup.log 2>&1
 $PY -m scripts.templates                      > logs/templates.log 2>&1
+$PY -m scripts.efpi                           > logs/efpi.log 2>&1
 $PY -m scripts.decomposition                  > logs/decomposition.log 2>&1
+$PY -m scripts.decomposition_ci               > logs/decomposition_ci.log 2>&1
 $PY -m scripts.marking features               > logs/marking_features.log 2>&1
 $PY -m scripts.marking fit --iters 20         > logs/marking_fit.log 2>&1
 $PY -m scripts.marking score                  > logs/marking_score.log 2>&1

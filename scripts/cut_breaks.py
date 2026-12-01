@@ -3,7 +3,7 @@
     python -m scripts.cut_breaks
 
 Writes the phase table all other steps read (CACHE_PATH/phases_cut.parquet: EndFrame set
-to the first break, cut phases with less than MIN_SECONDS of intact play dropped) and
+to the first break, phases with less than MIN_SECONDS of intact play dropped) and
 results/tables/breaks.csv (per block type: phases, share with a break, share dropped,
 share of time kept).
 """
@@ -53,7 +53,7 @@ def main():
     has_break = br.notna().to_numpy()
     cut.loc[has_break, "EndFrame"] = br[has_break].astype(int)
     intact = (cut.EndFrame - cut.StartFrame) / FPS
-    drop = has_break & (intact < MIN_SECONDS).to_numpy()
+    drop = (intact < MIN_SECONDS).to_numpy()
     CUT_PHASES.parent.mkdir(parents=True, exist_ok=True)
     cut[~drop].reset_index(drop=True).to_parquet(CUT_PHASES, index=False)
 

@@ -11,8 +11,8 @@ outfield players are bypassed (the ball is closer to the own goal) and their cen
 moves towards the own goal faster than RETREAT_SPEED, for BREAK_FRAMES consecutive
 frames. The speed condition separates a beaten block from a settled low block defending
 its box; a ball behind the back line implies at least eight bypassed players, so it needs
-no condition of its own. A cut phase with less than MIN_SECONDS of intact play is
-dropped; phases without a break and build-up phases are unchanged.
+no condition of its own. Any phase (cut or not, build-up included) with less than
+MIN_SECONDS of intact play is dropped; otherwise phases without a break are unchanged.
 """
 
 import numpy as np

@@ -4,4 +4,5 @@ pyarrow>=16
 scipy>=1.13
 scikit-learn>=1.5
 matplotlib>=3.9
+mplsoccer>=1.4
 tqdm

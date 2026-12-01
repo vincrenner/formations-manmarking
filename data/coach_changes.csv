@@ -1,11 +1,11 @@
-club,outgoing,incoming,date
-Bayer 04 Leverkusen,Erik ten Hag,Kasper Hjulmand,2025-09-01
-Borussia Mönchengladbach,Gerardo Seoane,Eugen Polanski,2025-09-15
-VfL Wolfsburg,Paul Simonis,Daniel Bauer,2025-11-09
-FC Augsburg,Sandro Wagner,Manuel Baum,2025-12-01
-1. FSV Mainz 05,Bo Henriksen,Urs Fischer,2025-12-03
-Eintracht Frankfurt,Dino Toppmöller,Albert Riera,2026-01-18
-SV Werder Bremen,Horst Steffen,Daniel Thioune,2026-02-01
-VfL Wolfsburg,Daniel Bauer,Dieter Hecking,2026-03-08
-1. FC Köln,Lukas Kwasniok,René Wagner,2026-03-22
-1. FC Union Berlin,Steffen Baumgart,Marie-Louise Eta,2026-04-11
+club,outgoing,incoming,date,first_match
+Bayer 04 Leverkusen,Erik ten Hag,Kasper Hjulmand,2025-09-01,2025-09-12
+Borussia Mönchengladbach,Gerardo Seoane,Eugen Polanski,2025-09-15,2025-09-21
+VfL Wolfsburg,Paul Simonis,Daniel Bauer,2025-11-09,2025-11-22
+FC Augsburg,Sandro Wagner,Manuel Baum,2025-12-01,2025-12-06
+1. FSV Mainz 05,Bo Henriksen,Urs Fischer,2025-12-03,2025-12-14
+Eintracht Frankfurt,Dino Toppmöller,Albert Riera,2026-01-18,2026-02-06
+SV Werder Bremen,Horst Steffen,Daniel Thioune,2026-02-01,2026-02-07
+VfL Wolfsburg,Daniel Bauer,Dieter Hecking,2026-03-08,2026-03-14
+1. FC Köln,Lukas Kwasniok,René Wagner,2026-03-22,2026-04-05
+1. FC Union Berlin,Steffen Baumgart,Marie-Louise Eta,2026-04-11,2026-04-18
