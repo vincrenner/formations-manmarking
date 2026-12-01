@@ -1,20 +1,18 @@
-"""The figures of the abstract, as PDF in results/figures.
+"""Figures 4-6 of the paper, and the plotting helpers the other figure scripts share
+(PDF and SVG in results/figures).
 
     python -m scripts.figures
 
-1. fig_pipeline (Figure~\\ref{fig:pipeline}): from one tracked phase to the
-   decomposition: tracking, the standardized example shape, two pairs of shapes along
-   the range of distances, decomposition of the stable variation in mid-block and
-   build-up (results/tables/decomposition.csv).
-2. fig_clubs_marking: man share per club with 95% intervals over team-matches.
-   fig_marking_instability: man share vs block spread within the match, team-matches
-   in gray with a trend line, those of Heidenheim and Bayern in color, club means
-   in green (instability.csv).
-3. fig_coach_changes (Figure~\\ref{fig:coach-changes}): one row per club (Mainz under
-   Fischer, Frankfurt under Riera); left the shape distance between its matches, right
-   the man share per match.
-   fig_coach_grid: the shape distance between the matches of every club that changed
-   coach, on one color scale, with the shape R2 per change.
+Figure 4, fig_clubs_marking: man-marking share per club with 95% bootstrap intervals
+over team-matches (marking HMM, scripts.marking).
+Figure 5, fig_marking_instability: man-marking share vs block spread per team-match,
+team-matches in gray with a local linear trend, club means in green (instability.csv).
+Figure 6, fig_coach_changes: Mainz under Fischer and Frankfurt under Riera; left the
+shape distance between the club's matches, right the man-marking share per match.
+
+Not in the paper, drawn by calling the functions directly: draw_pipeline_figure
+(fig_pipeline, the overview figure of the abstract) and draw_coach_grid (fig_coach_grid,
+the shape distances of every club that changed coach).
 """
 
 import json
@@ -71,7 +69,7 @@ DECOMP_COLORS = {
 }
 DECOMP_DARK = ("label", "team_match")  # white text on these fills
 
-# figure 3: (club, incoming coach); his first match is first_match in coach_changes.csv,
+# figure 6: (club, incoming coach); his first match is first_match in coach_changes.csv,
 # the matches between the dismissal and it were under an interim coach
 CLUBS = [
     ("1. FSV Mainz 05", "Urs Fischer"),
@@ -900,9 +898,6 @@ def draw_coach_grid(clubs=GRID_CLUBS, name=None):
 
 
 if __name__ == "__main__":
-    draw_pipeline_figure(load_pipeline_data(), name="fig_pipeline")
     draw_clubs_figure(name="fig_clubs_marking")
     draw_instability_figure(name="fig_marking_instability")
-    draw_instability_figure(name="fig_marking_instability_notrend", trend=False)
     draw_coach_figure(name="fig_coach_changes")
-    draw_coach_grid(name="fig_coach_grid")

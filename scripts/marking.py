@@ -188,7 +188,7 @@ def cmd_score(a):
     ph["club"] = ph.TeamId.map(names)
     ph.to_parquet(MID / "phases.parquet")
 
-    # share of defender-time per state (the 23% man-marking of the abstract)
+    # share of defender-time per state (Section 3.2: 21% man-marking)
     shares = occ[["man", "zonal", "press", "roam", "recovery"]].mean()
     print(
         f"mid-block: {len(occ)} defender-phases; share of defender-time per state:",
