@@ -778,7 +778,7 @@ def draw_coach_figure(clubs=CLUBS, name=None):
             color=INK,
         )
         axes = sf.subplots(1, 2, gridspec_kw={"width_ratios": [1, 1.7]})
-        sf.subplots_adjust(left=0.035, right=0.95, top=0.86, bottom=0.14, wspace=0.18)
+        sf.subplots_adjust(left=0.07, right=0.95, top=0.86, bottom=0.14, wspace=0.18)
 
         # left: shape distance between the club's matches, in date order
         keys, D = club_matrix(ids[club], phases, means, dates)
@@ -800,6 +800,7 @@ def draw_coach_figure(clubs=CLUBS, name=None):
         ax.set_yticklabels(labels)
         ax.tick_params(colors=INK2, labelsize=8.5)
         ax.set_xlabel("Matchday", fontsize=8)
+        ax.set_ylabel("Matchday", fontsize=8)
 
         # right: man share per match (interim in gray)
         ax = axes[1]
